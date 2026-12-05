@@ -39,10 +39,6 @@ export function allContent(collection: Collection): Post[] {
           category: data.category || "Project",
           tags: data.tags || [],
           body: content,
-          readingTime: Math.max(
-            1,
-            Math.ceil(content.split(/\s+/).length / 180),
-          ),
           thumbnail: data.thumbnail
             ? assetUrl(collection, d.name, data.thumbnail)
             : undefined,

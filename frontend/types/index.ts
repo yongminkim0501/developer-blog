@@ -16,7 +16,6 @@ export interface Post {
   thumbnail?: string;
   thumbnailFit?: "cover" | "contain";
   thumbnailPadding?: "none";
-  readingTime: number;
   body: string;
   tech?: string[];
   github?: string;

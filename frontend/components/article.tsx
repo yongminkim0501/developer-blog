@@ -43,7 +43,6 @@ export default function Article({
             <div className="article-author">
               <span className="avatar">Y</span>
               <strong>Yongmin</strong>
-              <span>{post.readingTime}분 읽기</span>
               {post.collection !== "projects" &&
                 post.status === "published" && <ViewCount slug={post.slug} />}
               {post.demo && <span className="sample-label">샘플 콘텐츠</span>}

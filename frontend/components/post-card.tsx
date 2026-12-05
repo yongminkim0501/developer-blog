@@ -46,8 +46,6 @@ export function PostCard({
       <p>{post.description}</p>
       <div className="post-meta">
         {dateLabel(post.date)}
-        <span>·</span>
-        {post.readingTime}분 읽기
         {post.collection !== "projects" && post.status === "published" && (
           <CardViewCount slug={post.slug} />
         )}
