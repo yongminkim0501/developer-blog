@@ -1,0 +1,202 @@
+---
+title: "15주차 - [논문 리뷰] RoFormer: Enhanced Transformer with Rotary Position Embedding"
+description: "절대·상대 위치 임베딩과 RoPE의 2차원 회전, 복소수 표현, 일반적인 d차원 확장 및 차원별 회전 주파수를 정리했다."
+category: "AI"
+date: "2026-12-07"
+tags: ["transformer", "rope", "position-embedding", "paper-review", "mini-gpt"]
+project: "krafton-jungle"
+week: 15
+status: "published"
+thumbnail: "./thumbnail.png"
+---
+
+![RoFormer 논문의 초록](./paper-abstract.png)
+
+이전 <strong>Attention is All you need</strong> 논문 리뷰에서 마지막에 다루지 않고 넘어간 <strong>Position encoding</strong>에 대한 개선과 관련한 논문이다.
+
+## Abstract
+
+초록의 핵심은 <strong>토큰의 절대 위치를 회전으로 표현하여 어텐션에 토큰 사이의 상대 위치가 반영되도록 하자</strong>이며 해당 방법이 <strong>RoPE</strong>, 이를 적용한 <strong>Transformer</strong>가 <strong>ReFormer</strong>이다.
+
+기존 Position Encoding 방식은 효과는 있는 것으로 Transformer 논문에서 확인함. 이에 대하여 위치 정보를 효과적으로 활용하기 위한 새로운 방법인 <strong>회전 위치 임베딩 (Rotary Position Embedding, RoPE)</strong>를 제안함.
+
+<strong>RoPE</strong>는 회전 행렬을 사용하여 절대 위치를 인코딩하며 셀프 어텐션의 수식에 상대 위치에 따른 의존 관계를 명시적으로 반영한다.
+
+## 2.2 Absolute Position Embedding
+
+![절대 위치 임베딩 설명](./absolute-position-embedding.png)
+
+기존 방식은 위치 벡터를 더하고 RoPE는 사인과 코사인을 활용한 회전 변환을 적용하여 위치 정보를 더함.
+
+![절대 위치 임베딩 수식](./absolute-position-formula.png)
+
+p\_i는 R\^d (즉, 토큰 x\_i의 위치에 따라 결정되는 d차원 벡터)
+
+이전 연구에서 Vaswani (2017)에서 사인 코사인을 통하여 p\_i를 생성하는 방법을 제안함
+
+![사인과 코사인을 사용하는 위치 벡터 수식](./sinusoidal-position-formula.png)
+
+RoPE의 사인 코사인 연산이 이 아이디어와 어떻게 연결되는지에 대하여 다음 절에 설명함.
+
+위의 식(3)을 보기 쉽게 표현한다면,
+
+![Position Encoding 수식의 표현](./position-encoding-example.png)
+
+<strong>Position Encoding</strong> 자체를 다음과 같이 나타낼 수 있음
+
+이번엔 식(4)를 보게 되면 <strong>차원마다 다른 주파수로 위치를 표현</strong>한 것을 볼 수 있게 된다.
+
+![차원별 위치 주파수](./position-frequency.png)
+
+![위치 주파수 수식](./position-frequency-formula.png)
+
+d가 4인 경우
+
+![4차원 위치 벡터 예시](./four-dimensional-position.png)
+
+이를 통하여 성분들이 위치가 변할 때 상대적으로 다른 속도로 변한 다는 것을 알 수 있고 이를 통하여 위치 표현이 가능하다는 것을 알 수 있음.
+
+## 2.3 Relative Position Embedding
+
+이 부분에서의 핵심 아이디어는 <strong>P\_n</strong>이 절대 위치 임베딩 값이라 가정할 때 이 부분을 <strong>P\_hat\_(m-n)</strong>으로 변경하는 것이다.
+
+이 이유라고 한다면 어텐션의 과정을 생각해보면 어텐션은 문맥, 문장 속에서 특정 토큰이나 단어가 어떤 역할, 영향 등을 주고 받는 지에 대한 정보를 만들기 위하여 노력한다.
+
+이때 인풋 자체에서 절대적인 위치 정보를 벡터에 함께 다루는 것이 조금은 맞지 않거나 아쉽다고 생각이 된다.
+
+이후에 수식이 길게 나오지만 일단 수식에 대한 설명을 최소화 하면
+
+![상대 위치 임베딩과 Value 수식](./relative-position-embedding.png)
+
+이 식의 가장 마지막 Value에 위치 정보에 종속적이지 않음을 확인할 수 있다.
+
+즉, <strong>Value</strong>의 행렬 값에 담긴 값에 <strong>위치를 제외한 실제 토큰의 정보</strong>가 담겼음을 알 수 있다.
+
+어텐션의 연산을 살펴보게 되면 Softmax(QK\^T)\*V가 되는데
+
+QK\^T의 한 요소 Q\^TK를 보게 되면
+
+![Query와 Key의 내적 전개](./query-key-product.png)
+
+![상대 위치가 남는 내적 수식](./relative-position-product.png)
+
+위의 식이 아래와 같이 되며 <strong>m-n이라는 상대 위치 정보가 남게 된다.</strong>
+
+이렇게 변환이 가능한 이유는 Shaw etc\[2018\] 기준으로 일정 거리 이상에서 정확한 상대 위치 정보가 유용하지 않은 가정 하에 상대 거리를 정해진 범위로 제한했다.
+
+- 여기서 이 말의 의미는 “멀리 떨어진 두 토큰도 서로 참조할 수 있지만, 일정 거리 이상에서는 정확히 몇 칸 떨어졌는지까지 구별하지 않겠다”
+- 즉, 특정 거리 이상의 범위부터는 몇 칸 이상 정도만 남긴다는 의미
+- 어텐션 점수가 같다는 의미는 아님
+- 이 경우 아무리 긴 문장이더라도 <strong>위치 임베딩 필요 공간 자체가 고정됨</strong>
+
+이를 통하여  <strong>p\_m과 p\_n</strong>이라는 절대 위치를 <strong>p\_(m-n)</strong>이라는 상대 위치 정보로 유지가 가능
+
+## 3.2 Rotary Position Embedding
+
+### 3.2.1 A 2D case
+
+![2차원 RoPE의 복소수 표현](./rotary-2d-formula.png)
+
+2차원 평면 위의 벡터의 기하학적 성질과 복소수 표현을 활용함
+
+<strong>Re</strong>는 복소수의 실수부를 의미함
+
+<em><strong>(W\_k\*x\_n)\*</strong></em> 는 켤레 복소수를 나타냄
+
+세타는 미리 정한 0이 아닌 실수 상수
+
+![2차원 회전 행렬](./rotary-2d-matrix.png)
+
+### 여기서 복소수가 등장한 이유는?
+
+<strong>2차원 벡터를 복소수 하나로 표현할 시 회전 표현이 쉬워지기 때문</strong>
+
+![2차원 벡터의 복소수 표현](./complex-vector.png)
+
+![복소수로 나타낸 회전](./complex-rotation.png)
+
+![복소수 회전 예시](./complex-rotation-example.png)
+
+이 부분을 보면 e\^(i\*m\*theta)를 하게 되면 벡터가 m\*theta만큼 회전한다는 것으로 볼 수 있음.
+
+### 실수부를 가져오는 이유는?
+
+<strong>실수부가 내적 값에 해당하기 때문</strong>
+
+![켤레 복소수를 이용한 곱](./complex-conjugate.png)
+
+![복소수 곱의 실수부](./complex-real-part.png)
+
+![실수부와 벡터 내적의 관계](./real-part-dot-product.png)
+
+### 이를 통하여 상대 위치를 나타낼 수 있는 방법은?
+
+회전하기 이전의 Query와 Key값을 Z\_q와 Z\_k로 나타낸다면 위치를 적용한 결과는? 아래와 같음
+
+![위치에 따라 회전한 Query와 Key](./rotated-query-key.png)
+
+이때 두 벡터의 내적을 연산하면
+
+![회전한 두 벡터 내적의 상대 위치](./rotated-dot-product.png)
+
+이런 식이 나오게 되고 (m-n)theta라는 값이 남게 됨
+
+결론적으로는 다 떠나서 벡터를 회전 시키고 두 벡터를 내적 했을 때 수식적으로 <strong>m-n이라는 상대 위치 정보가 살게 되면서</strong> 저 식 자체가 유의미해진다.
+
+## 3.2.2 General Form
+
+위의 사례는 2차원인 경우를 봤으므로 일반적인 d차원의 경우를 보게 되면
+
+![일반적인 d차원 회전 행렬](./general-rotation-matrix.png)
+
+위와 같은 식이 나오게 된다.
+
+2차원에서의 cos, sin 연산과 마찬가지로 d차원 일 경우 <strong>d/2개의 2차원씩 묶은 벡터를 회전시켜 상대 위치 정보를 유지</strong>한다.
+
+행렬은 언제나 직교 행렬을 곱한다.
+
+여기서 직교 행렬을 곱하는 이유는 역행렬을 내적 할 경우 I라는 항등 행렬이 나오기 때문이다.
+
+10차원 행렬을 기준으로 \[(1,2),(3,4),(5,6),(7,8),(9,10)\] 이런 식으로 2개씩 묶인 상태 5개의 쌍을 얻게 된다.
+
+이때 쌍마다 회전 각도가 달라지게 되고 위치(m) \* 서로 다른 주파수의 공식으로 회전이 일어나게 된다.
+
+key도 마찬가지로 자신의 위치(n)에 따른 회전이 일어나게 된다.
+
+두 벡터의 내적 값은 앞서 말한 것과 같이
+
+![상대 위치에 의존하는 내적 수식](./relative-rotation-proof.png)
+
+이러한 식을 갖게 되고 n-m에 의존하는 수식을 갖게 된다.
+
+그렇기 때문에 상대 위치 정보를 유지하는 증명이 된다.
+
+## 그렇다면?
+
+여기서 얻어갈 추가적인 부분도 있을까?
+
+여기서 재밌는 부분은 회전의 속도이다.
+
+앞서 말한 5개의 쌍을 기준으로 앞쪽에 위치한 (1,2)이 가장 빠른 회전 속도를 갖게 된다. (5쌍을 기준으로 가장 앞에서부터 비례하는 회전 속도를 갖는다, 여기서 회전의 속도는 정확하게 회전 속도보단 토큰 위치가 한 칸 증가할 시 회전하는 각도라는 표현이 맞다.)
+
+![회전 각도와 주파수](./rotation-frequency.png)
+
+이 부분이 클수록 더 빠르게 회전하는 것과 동일하게 보이게 된다.
+
+논문의 기본 설정을 기준으로 할 시
+
+![논문의 기본 주파수 설정](./default-frequency.png)
+
+![차원 쌍별 주파수와 회전 각도 예시](./frequency-example.png)
+
+이런 값이 나온다. 이 의도는 <strong>각 쌍이 결국은 서로 다른 주파수를 사용</strong>한다는 의미이다.
+
+<strong>빠른 회전은 고주파로 가까운 위치 차이가 비교적 두드러지게 나타난다.</strong>
+
+첫 번째 쌍은 한 칸 이동 시에도 57도 회전하며 1, 2칸 차이가 매우 크게 나타난다.
+
+<strong>느린 회전은 넓은 거리 범위의 차이를 표현한다.</strong>
+
+마지막 쌍의 기준으로는 0.036도 회전하게 된다.
+
+이 부분은 앞서 Attention is all you need와 달리 4칸 이상을 하나로 치부하며 벡터 공간을 아끼는 것이 아닌 가까운 거리는 민감하게 해석하며 먼 거리에 대해서는 둔감하지는 무시하지는 않는 연산이다.
