@@ -234,16 +234,23 @@ test("article full-width layout on desktop and mobile", async ({ page }) => {
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
-    await page.goto("/blog/python-subclass-without-inheritance");
+    // A post with a TOC sets the reference prose width.
+    await page.goto("/blog/python-garbage-collector");
+    await expect(page.locator(".toc")).toHaveCount(1);
+    const tocPostProseWidth = (await page
+      .locator(".article-layout .prose")
+      .boundingBox())!.width;
+    await page.goto("/blog/spring-ai-streaming-npe");
     await expect(page.locator(".toc")).toHaveCount(0);
     const contentWidth = (await page.locator(".article-page").boundingBox())!
       .width;
-    for (const selector of [".article-header", ".article-layout .prose"]) {
-      expect((await page.locator(selector).boundingBox())!.width).toBeCloseTo(
-        contentWidth,
-        0,
-      );
-    }
+    expect(
+      (await page.locator(".article-header").boundingBox())!.width,
+    ).toBeCloseTo(contentWidth, 0);
+    // Without a TOC the prose keeps the same width as posts with a TOC.
+    expect(
+      (await page.locator(".article-layout .prose").boundingBox())!.width,
+    ).toBeCloseTo(tocPostProseWidth, 0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -260,18 +267,19 @@ test("article local images, highlighted code and copy", async ({
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/blog/pintos-priority-donation");
-  const image = page.locator('img[alt="세 스레드의 우선순위 전달 관계"]');
+  await page.goto("/blog/python-garbage-collector");
+  const image = page.locator('img[alt="CSAPP 3판"]');
   await image.scrollIntoViewIfNeeded();
   await expect
     .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
-  await expect(page.locator("[data-rehype-pretty-code-title]")).toHaveText(
-    "priority-example.c",
-  );
-  await page.getByRole("button", { name: "코드 복사" }).click();
+  await page.getByRole("button", { name: "코드 복사" }).first().click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    "effective_priority",
+    "a['b'] = b",
+  );
+  await page.goto("/projects/dev-log");
+  await expect(page.locator("[data-rehype-pretty-code-title]")).toHaveText(
+    "frontend architecture",
   );
 });
 
@@ -282,7 +290,7 @@ test("archives, taxonomy, projects and missing route", async ({ page }) => {
     "/jungle/4",
     "/categories",
     "/categories/Operating%20System",
-    "/tags/%EB%B8%94%EB%A1%9C%EA%B7%B8",
+    "/tags/spring",
     "/series/Pintos",
     "/projects",
     "/projects/dev-log",
